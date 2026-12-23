@@ -24,6 +24,7 @@ import android.view.View;
 
 import java.io.File;
 import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -280,9 +281,12 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
 
     // MARK: - Photos
 
-    /** Your photos when they are on, otherwise the picks'. */
+    /**
+     * Selected photos only, never movie/series picks: with no photos synced (or the saver set to clock),
+     * the list is empty and the aurora-with-clock fallback shows instead of suggestions.
+     */
     private List<Recs.Pick> photos() {
-        return Prefs.saverPhotos() && Photos.on(getContext()) ? Photos.picks(getContext()) : recs.showcase();
+        return Prefs.saverPhotos() && Photos.on(getContext()) ? Photos.picks(getContext()) : new ArrayList<>();
     }
 
     /** Loads the next photo in the background (one at a time); once ready, it comes in at the right moment. */

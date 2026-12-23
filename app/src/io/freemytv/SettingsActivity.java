@@ -867,7 +867,7 @@ public class SettingsActivity extends Activity {
             v[v.length - 5] = omdbValue();
             v[v.length - 4] = Prefs.calendarFeedUrl().isEmpty() ? "Não configurada" : "Configurada";
             v[v.length - 3] = updatesValue();
-            v[v.length - 2] = Prefs.saverPhotos() ? Ui.tr("Photos · selected mood") : Ui.tr("Movie & series picks");
+            v[v.length - 2] = Prefs.saverPhotos() ? "Fotos · mood selecionado" : "Relógio";
             v[v.length - 1] = "›";
             return v;
         }
@@ -1832,7 +1832,7 @@ public class SettingsActivity extends Activity {
                     : Ui.tr("OK removes them; the arrows turn them on or off."))
                     : screen == POWER && powerRow() != P_SHOW && unavailable(focus) == null ? Ui.tr("OK opens the list. ← → change the value.")
                     : screen == HOME_SETTINGS && (from + focus == keyRow() || from + focus == omdbRow()) ? Ui.tr("OK: send it from your phone, or type it.")
-                    : screen == HOME_SETTINGS && from + focus == updatesRow() + 1 ? Ui.tr("Arrows switch between mood photos and entertainment picks.")
+                    : screen == HOME_SETTINGS && from + focus == updatesRow() + 1 ? "Setas alternam entre fotos do mood e relógio. Nunca sugestões de filmes e séries."
                     : screen == HOME_SETTINGS && from + focus == updatesRow() + 2 ? Ui.tr("Connect this TV and sync photos from Painel Casa.")
                     : screen == HOME_SETTINGS && from + focus == updatesRow() + 2 ? Ui.tr("Connect this TV and sync photos from Painel Casa.")
                     : screen == HOME_SETTINGS && from + focus == updatesRow() ? (Updates.ready(updates, installed)
