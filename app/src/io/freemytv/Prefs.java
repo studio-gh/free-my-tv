@@ -254,6 +254,23 @@ final class Prefs {
         version++;
     }
 
+    // MARK: - Agenda feed
+
+    /**
+     * The household agenda feed URL: the one given on the TV (Home Settings > Agenda feed URL) wins over
+     * config.properties' calendar_feed_url, so a private endpoint never has to be baked into a public APK.
+     * Never logged, never shown back on screen.
+     */
+    static String calendarFeedUrl() {
+        String given = app == null ? "" : sp().getString("calendarFeedUrl", "").trim();
+        return given.isEmpty() ? Config.CALENDAR_FEED_URL : given;
+    }
+
+    static void setCalendarFeedUrl(String url) {
+        sp().edit().putString("calendarFeedUrl", url == null ? "" : url.trim()).commit();
+        version++;
+    }
+
     // MARK: - Shelf
 
     /** Packages on the home shelf, in order; null until the user edits it (then the built-in list applies). */

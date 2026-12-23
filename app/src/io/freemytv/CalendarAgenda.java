@@ -28,12 +28,12 @@ final class CalendarAgenda {
         Result(boolean success, List<String> lines) { this.success = success; this.lines = lines; }
     }
 
-    static Result fetch() {
+    static Result fetch(String feedUrl) {
         List<String> lines = new ArrayList<>();
-        if (Config.CALENDAR_FEED_URL.isEmpty()) return new Result(false, lines);
+        if (feedUrl == null || feedUrl.isEmpty()) return new Result(false, lines);
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(Config.CALENDAR_FEED_URL).openConnection();
+            connection = (HttpURLConnection) new URL(feedUrl).openConnection();
             connection.setRequestMethod("GET");
             connection.setConnectTimeout(5000);
             connection.setReadTimeout(5000);
