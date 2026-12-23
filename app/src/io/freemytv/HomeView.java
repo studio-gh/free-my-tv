@@ -1956,8 +1956,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         List<String> events = agendaLines;
         float maxWidth = r.width() - 60 * k;
         if (events.isEmpty()) {
-            c.drawText("Agenda indisponível", x, r.top + 118 * k, agendaTextPaint);
-            c.drawText("Verifique a conexão", x, r.top + 160 * k, cardDim);
+            c.drawText(agendaEmptyTitle(), x, r.top + 118 * k, agendaTextPaint);
+            c.drawText(agendaEmptyHint(), x, r.top + 160 * k, cardDim);
             return;
         }
         for (int i = 0; i < events.size() && i < 3; i++) {
@@ -1982,8 +1982,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         c.drawText("Agenda compartilhada", x, r.top + 56 * k, cardTitle);
         List<String> events = agendaLines;
         if (events.isEmpty()) {
-            c.drawText("Agenda indisponível", x, r.top + 132 * k, agendaTextPaint);
-            c.drawText("Verifique a conexão", x, r.top + 184 * k, cardDim);
+            c.drawText(agendaEmptyTitle(), x, r.top + 132 * k, agendaTextPaint);
+            c.drawText(agendaEmptyHint(), x, r.top + 184 * k, cardDim);
             return;
         }
         for (int i = 0; i < events.size() && i < 4; i++) {
@@ -1998,7 +1998,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private String agendaText() {
         StringBuilder text = new StringBuilder("Agenda compartilhada");
         List<String> events = agendaLines;
-        if (events.isEmpty()) return text.append(". Agenda indisponível no momento.").toString();
+        if (events.isEmpty()) return text.append(". ").append(agendaEmptyTitle()).append(".").toString();
         for (int i = 0; i < events.size() && i < 6; i++) text.append(". ").append(events.get(i));
         return text.toString();
     }
@@ -3408,7 +3408,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         lClockQuote.setTextAlign(Paint.Align.LEFT);
         lClockQuote.setTextSize(28 * k);
 
-        String hello = "Bom dia.";
+        String hello = greetingForCurrentTime() + ".";
         c.drawText(hello, x - Ui.leftBearing(lTitle, hello), 244 * k, lTitle);
 
         HomeData.Weather wx = data.weather;
@@ -3456,7 +3456,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         c.drawText("Agenda compartilhada", agenda.left + 26 * k, agenda.top + 46 * k, cardTitle);
         List<String> events = agendaLines;
         if (events.isEmpty()) {
-            c.drawText("Agenda indisponível", agenda.left + 26 * k, agenda.top + 102 * k, agendaTextPaint);
+            c.drawText(agendaEmptyTitle(), agenda.left + 26 * k, agenda.top + 102 * k, agendaTextPaint);
         } else {
             for (int i = 0; i < events.size() && i < 4; i++) {
                 String line = TextUtils.ellipsize(events.get(i), agendaTextPaint, agenda.width() - 50 * k,
@@ -3493,13 +3493,22 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         return Recs.hasKey(getContext());
     }
 
+    /** Empty agenda: say whether the feed was never configured or the request failed, so the fix is obvious. */
+    private String agendaEmptyTitle() {
+        return Prefs.calendarFeedUrl().isEmpty() ? "Agenda não configurada" : "Agenda indisponível";
+    }
+
+    private String agendaEmptyHint() {
+        return Prefs.calendarFeedUrl().isEmpty() ? "Ajustes > Agenda: URL do feed" : "Verifique a conexão";
+    }
+
     /** Loads the public, title-and-time-only family calendar feed at most every two minutes. */
     private void refreshAgenda(boolean force) {
         long now = SystemClock.elapsedRealtime();
         if (!force && now - agendaRequestedAt < 2 * 60_000L) return;
         agendaRequestedAt = now;
         LOADER.execute(() -> {
-            CalendarAgenda.Result result = CalendarAgenda.fetch();
+            CalendarAgenda.Result result = CalendarAgenda.fetch(Prefs.calendarFeedUrl());
             handler.post(() -> {
                 // Retain last good data only on request/parse failure; a valid empty feed is allowed to clear old events.
                 if (!result.success) return;

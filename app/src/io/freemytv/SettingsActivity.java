@@ -807,6 +807,7 @@ public class SettingsActivity extends Activity {
             if (dollar()) l.add(Ui.tr("Dollar"));
             l.add(Ui.tr("TMDB key"));
             l.add("OMDb key");
+            l.add("Agenda: URL do feed");
             l.add(Ui.tr("Updates"));
             l.add(Ui.tr("Screensaver source"));
             l.add(Ui.tr("Connect photo library"));
@@ -818,8 +819,9 @@ public class SettingsActivity extends Activity {
             return settingLabels().length - 3;
         }
 
-        private int keyRow() { return updatesRow() - 2; }
-        private int omdbRow() { return updatesRow() - 1; }
+        private int keyRow() { return updatesRow() - 3; }
+        private int omdbRow() { return updatesRow() - 2; }
+        private int agendaRow() { return updatesRow() - 1; }
         private static String omdbValue() {
             String key = Prefs.omdbKey();
             return key.length() < 4 ? Ui.tr("Not set") : "•••• " + key.substring(key.length() - 4);
@@ -860,9 +862,10 @@ public class SettingsActivity extends Activity {
             v[PLAYING_ROW] = onOff(Prefs.nowPlaying());
             v[QUOTES_ROW] = onOff(Prefs.quotes());
             // No quotes widget, nowhere to show prices: the coins read as off (and stay locked) until it is back on.
-            for (int i = COIN_ROWS; i < v.length - 5; i++) v[i] = onOff(Prefs.quotes() && Prefs.coin(i - COIN_ROWS));
-            v[v.length - 5] = keyValue();
-            v[v.length - 4] = omdbValue();
+            for (int i = COIN_ROWS; i < v.length - 6; i++) v[i] = onOff(Prefs.quotes() && Prefs.coin(i - COIN_ROWS));
+            v[v.length - 6] = keyValue();
+            v[v.length - 5] = omdbValue();
+            v[v.length - 4] = Prefs.calendarFeedUrl().isEmpty() ? "Não configurada" : "Configurada";
             v[v.length - 3] = updatesValue();
             v[v.length - 2] = Prefs.saverPhotos() ? Ui.tr("Photos · selected mood") : Ui.tr("Movie & series picks");
             v[v.length - 1] = "›";
@@ -1415,6 +1418,33 @@ public class SettingsActivity extends Activity {
             }
         }
 
+        /** Agenda feed URL typed with the remote. Never prefilled or shown back: it is a private endpoint.
+         *  Saving an empty field clears it, falling back to config.properties. */
+        private void askAgendaUrl() {
+            EditText field = new EditText(activity);
+            field.setSingleLine(true);
+            field.setHint("https://…");
+            field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI
+                    | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            field.setImeOptions(EditorInfo.IME_ACTION_DONE);
+            AlertDialog dialog = new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("Agenda: URL do feed")
+                    .setView(field)
+                    .setPositiveButton(Ui.tr("Save"), (d, which) -> {
+                        Prefs.setCalendarFeedUrl(field.getText().toString());
+                        invalidate();
+                    })
+                    .setNegativeButton(Ui.tr("Cancel"), null)
+                    .create();
+            field.setOnEditorActionListener((v, action, event) -> {
+                dialog.dismiss();
+                Prefs.setCalendarFeedUrl(field.getText().toString());
+                invalidate();
+                return true;
+            });
+            dialog.show();
+        }
+
         /** The fallback: the key typed with the remote (the on-screen keyboard), then checked as a phone's would be. */
         private void askKey() {
             if (keyChecking) return;
@@ -1880,6 +1910,9 @@ public class SettingsActivity extends Activity {
                 openKeyScreen(false);
             } else if (screen == HOME_SETTINGS && pickScroll + focus == omdbRow()) {
                 openKeyScreen(true);
+            } else if (screen == HOME_SETTINGS && pickScroll + focus == agendaRow()) {
+                askAgendaUrl();
+                return;
             } else if (screen == TMDB_KEY || screen == OMDB_KEY) {
                 activateKey();
                 invalidate();
