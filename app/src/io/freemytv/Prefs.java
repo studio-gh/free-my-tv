@@ -271,6 +271,18 @@ final class Prefs {
         version++;
     }
 
+    // MARK: - Photo feed
+
+    /** Photo manifest feed URL given on the TV. Private endpoint: never logged, never shown back. */
+    static String photoFeedUrl() {
+        return app == null ? "" : sp().getString("photoFeedUrl", "").trim();
+    }
+
+    static void setPhotoFeedUrl(String url) {
+        sp().edit().putString("photoFeedUrl", url == null ? "" : url.trim()).commit();
+        version++;
+    }
+
     // MARK: - Shelf
 
     /** Packages on the home shelf, in order; null until the user edits it (then the built-in list applies). */

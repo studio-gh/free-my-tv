@@ -39,7 +39,7 @@ final class Photos {
     /** The screensaver's photo size (DreamView loads them 10% larger than the screen, for the slow zoom). */
     static final int W = 2112, H = 1188;
     /** At most this many (about 300 KB each); later ones wait in the folder until some are removed. */
-    static final int MAX = 100;
+    static final int MAX = 250;
     /** Smaller ones are icons and thumbnails, not photos. */
     private static final int MIN_SIDE = 640;
 
