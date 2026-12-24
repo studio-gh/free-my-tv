@@ -1365,7 +1365,11 @@ public class SettingsActivity extends Activity {
 
         /** Off the UI thread: checks the key with TMDB and saves it if it works. Null when it's saved, else why not. */
         private String saveKey(String pasted) {
-            String key = Recs.cleanKey(pasted);
+            // OMDb keys are short (8 hex chars); Recs.cleanKey enforces the TMDB minimum of 16.
+            String key = configuringOmdb
+                    ? (pasted == null ? "" : pasted.replaceAll("\\s+", ""))
+                    : Recs.cleanKey(pasted);
+            if (configuringOmdb && !key.matches("[A-Za-z0-9]{4,64}")) key = "";
             String why = key.isEmpty() ? Ui.tr(configuringOmdb ? "That doesn't look like an OMDb key." : "That doesn't look like a TMDB key.")
                     : configuringOmdb ? checkOmdbKey(key) : Recs.checkKey(key);
             if (why == null) { if (configuringOmdb) Prefs.setOmdbKey(key); else Prefs.setTmdbKey(key); }
