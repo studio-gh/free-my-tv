@@ -541,7 +541,10 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     void reset(boolean animated) {
         wake();
         cancelReorder(!animated);
-        zone = Z_SHELF;
+        // Home starts on the photo ambience: moods reachable with left/right from the first press.
+        photoSectionVisible = true;
+        photoNavFocused = false;
+        zone = Z_PHOTOS;
         shelfIndex = 0;
         sheetOpen = false;
         drawerOpen = false;
@@ -3664,7 +3667,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     private boolean moveLight(int dx, int dy) {
         // Up from entertainment returns to the photo ambience without waiting for content or network.
-        if (!photoSectionVisible && zone == Z_TOP && dy < 0) {
+        if (zone == Z_TOP && dy < 0 && topIndex < 3) {
             photoSectionVisible = true;
             zone = Z_PHOTOS;
             heroDirty = true;
