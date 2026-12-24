@@ -2582,7 +2582,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             return;
         }
         if (photoSectionVisible && zone == Z_PHOTOS) {
-            showToast("Conecte o Google Fotos para trocar os álbuns. Esta versão ainda não tem essa integração.");
+            if (Prefs.photoFeedUrl().isEmpty()) {
+                showToast("Configure o feed de fotos em Configurações > Fotos: URL do feed.");
+            } else {
+                showToast("Sincronizando fotos dos álbuns…");
+                PhotoSync.syncInBackground(getContext(), () -> { photosChanged(); }, true);
+            }
             return;
         }
         if (reordering) {   // TalkBack's click while moving an app: drop it

@@ -23,9 +23,13 @@ final class PhotoSync {
     private static volatile boolean syncing;
 
     static void syncInBackground(Context context, Runnable imported) {
-        if (syncing || token(context).isEmpty()) return;
+        syncInBackground(context, imported, false);
+    }
+
+    static void syncInBackground(Context context, Runnable imported, boolean force) {
+        if (syncing || (token(context).isEmpty() && Prefs.photoFeedUrl().isEmpty())) return;
         long last = prefs(context).getLong("lastSyncAt", 0);
-        if (System.currentTimeMillis() - last < 3 * 60 * 60 * 1000L) return;
+        if (!force && System.currentTimeMillis() - last < 3 * 60 * 60 * 1000L) return;
         syncing = true;
         background.execute(() -> {
             try {
@@ -83,8 +87,23 @@ final class PhotoSync {
 
     static int sync(Context context, Runnable imported) throws Exception {
         String token = token(context);
-        if (token.isEmpty()) throw new Exception("Conecte esta TV pelo código de pareamento.");
-        JSONObject manifest = request("/api/tv-photos/manifest", "GET", token, null);
+        String feed = Prefs.photoFeedUrl();
+        JSONObject manifest;
+        if (!feed.isEmpty()) {
+            HttpURLConnection c = (HttpURLConnection) new URL(feed).openConnection();
+            c.setConnectTimeout(12000);
+            c.setReadTimeout(25000);
+            c.setUseCaches(false);
+            try (InputStream in = c.getInputStream();
+                 java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+                byte[] buf = new byte[8192]; int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                manifest = new JSONObject(new String(out.toByteArray(), "UTF-8"));
+            } finally { c.disconnect(); }
+        } else {
+            if (token.isEmpty()) throw new Exception("Configure o feed de fotos nos Ajustes.");
+            manifest = request("/api/tv-photos/manifest", "GET", token, null);
+        }
         JSONArray photos = manifest.optJSONArray("photos");
         if (photos == null) return 0;
         SharedPreferences prefs = prefs(context);
@@ -98,8 +117,9 @@ final class PhotoSync {
             String collection = photo.optString("collection", "");
             if (id.isEmpty() || downloaded.contains(id)) continue;
             String path = photo.optString("url", "");
-            if (!path.startsWith("/api/tv-photos/photo/")) continue;
-            HttpURLConnection c = (HttpURLConnection) new URL(Config.PHOTOS_API_URL + path).openConnection();
+            boolean absolute = path.startsWith("https://");
+            if (!absolute && !path.startsWith("/api/tv-photos/photo/")) continue;
+            HttpURLConnection c = (HttpURLConnection) new URL(absolute ? path : Config.PHOTOS_API_URL + path).openConnection();
             c.setConnectTimeout(12000);
             c.setReadTimeout(30000);
             c.setRequestProperty("X-TV-Token", token);
