@@ -416,6 +416,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     HomeView(Activity a) {
         super(a);
         activity = a;
+        photoMoodIndex = Prefs.photoMood();
         data = HomeData.get(a);
         recs = Recs.get(a);
         playing = new NowPlaying.Watch(a, this::onPlaying);
@@ -540,7 +541,10 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     void reset(boolean animated) {
         wake();
         cancelReorder(!animated);
-        zone = Z_SHELF;
+        // Home starts on the photo ambience: moods reachable with left/right from the first press.
+        photoSectionVisible = true;
+        photoNavFocused = false;
+        zone = Z_PHOTOS;
         shelfIndex = 0;
         sheetOpen = false;
         drawerOpen = false;
@@ -940,7 +944,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         }
         h.label = Recs.periodLabel();
         h.title = p.title == null ? "" : p.title;
-        h.meta = p.meta == null ? "" : p.meta;
+        h.meta = ratingMeta(p);
         h.button = p.pkg != null;
         h.dots = picks.size();
         h.dot = pickIndex;
@@ -1955,8 +1959,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         List<String> events = agendaLines;
         float maxWidth = r.width() - 60 * k;
         if (events.isEmpty()) {
-            c.drawText("Agenda indisponível", x, r.top + 118 * k, agendaTextPaint);
-            c.drawText("Verifique a conexão", x, r.top + 160 * k, cardDim);
+            c.drawText(agendaEmptyTitle(), x, r.top + 118 * k, agendaTextPaint);
+            c.drawText(agendaEmptyHint(), x, r.top + 160 * k, cardDim);
             return;
         }
         for (int i = 0; i < events.size() && i < 3; i++) {
@@ -1981,8 +1985,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         c.drawText("Agenda compartilhada", x, r.top + 56 * k, cardTitle);
         List<String> events = agendaLines;
         if (events.isEmpty()) {
-            c.drawText("Agenda indisponível", x, r.top + 132 * k, agendaTextPaint);
-            c.drawText("Verifique a conexão", x, r.top + 184 * k, cardDim);
+            c.drawText(agendaEmptyTitle(), x, r.top + 132 * k, agendaTextPaint);
+            c.drawText(agendaEmptyHint(), x, r.top + 184 * k, cardDim);
             return;
         }
         for (int i = 0; i < events.size() && i < 4; i++) {
@@ -1997,7 +2001,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private String agendaText() {
         StringBuilder text = new StringBuilder("Agenda compartilhada");
         List<String> events = agendaLines;
-        if (events.isEmpty()) return text.append(". Agenda indisponível no momento.").toString();
+        if (events.isEmpty()) return text.append(". ").append(agendaEmptyTitle()).append(".").toString();
         for (int i = 0; i < events.size() && i < 6; i++) text.append(". ").append(events.get(i));
         return text.toString();
     }
@@ -2578,7 +2582,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             return;
         }
         if (photoSectionVisible && zone == Z_PHOTOS) {
-            showToast("Conecte o Google Fotos para trocar os álbuns. Esta versão ainda não tem essa integração.");
+            if (Prefs.photoFeedUrl().isEmpty()) {
+                showToast("Configure o feed de fotos em Configurações > Fotos: URL do feed.");
+            } else {
+                showToast("Sincronizando fotos dos álbuns…");
+                PhotoSync.syncInBackground(getContext(), () -> { photosChanged(); }, true);
+            }
             return;
         }
         if (reordering) {   // TalkBack's click while moving an app: drop it
@@ -3012,7 +3021,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private void a11yFocus(int id) {
         wake();
         int group = (id - 1) / 1000, i = (id - 1) % 1000;
-        if (group == Z_PHOTOS) { photoSectionVisible = true; zone = Z_PHOTOS; photoMoodIndex = Math.max(0, Math.min(3, i)); heroDirty = true; return; }
+        if (group == Z_PHOTOS) { photoSectionVisible = true; zone = Z_PHOTOS; photoMoodIndex = Math.max(0, Math.min(3, i)); Prefs.setPhotoMood(photoMoodIndex); updateCards(); heroDirty = true; return; }
         if (group == GRID) {
             if (!sheetOpen || i >= others.size()) return;
             gridIndex = i;
@@ -3176,9 +3185,15 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         // Entertainment continues to use its own title backdrop after scrolling down.
         boolean own = photoSectionVisible && Photos.on(getContext()) || !picksOn() && Photos.on(getContext());
         Backdrop b = own ? Photos.backdrop(getContext(), ownReady) : cards.isEmpty() ? null : recs.backdrop(cards.get(0));
-        if (b != null || (cards.isEmpty() && !own)) showBackdrop(b);
+        if (b != null || own || cards.isEmpty()) showBackdrop(b);
         heroDirty = true;
         spoken.focusMoved();    // new picks under the focused card
+    }
+
+    void photosChanged() {
+        updateCards();
+        heroDirty = true;
+        invalidate();
     }
 
     /** Your photo's background is ready (or new photos came in): draw it. */
@@ -3384,8 +3399,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         c.drawText(dateText.toUpperCase(java.util.Locale.ROOT),
                 x - Ui.leftBearing(lDate, dateText), 150 * k, lDate);
 
-        // A quiet digital clock in a small glass capsule, aligned to the upper-right safe area.
-        RectF clockCapsule = new RectF((CONTENT_R - 190) * k, 104 * k, CONTENT_R * k, 158 * k);
+        // Keep the clock left of the top-right input/settings actions; the two controls must never overlap.
+        RectF clockCapsule = new RectF((CONTENT_R - 330) * k, 104 * k, (CONTENT_R - 140) * k, 158 * k);
         fill.setShader(null);
         fill.setColor(0x702C2C2C);
         c.drawRoundRect(clockCapsule, 28 * k, 28 * k, fill);
@@ -3401,7 +3416,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         lClockQuote.setTextAlign(Paint.Align.LEFT);
         lClockQuote.setTextSize(28 * k);
 
-        String hello = "Bom dia.";
+        String hello = greetingForCurrentTime() + ".";
         c.drawText(hello, x - Ui.leftBearing(lTitle, hello), 244 * k, lTitle);
 
         HomeData.Weather wx = data.weather;
@@ -3429,7 +3444,15 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             String symbol = i == 0 ? "home" : i == 1 ? "apps" : i == 2 ? "cast" : "tv";
             Symbols.draw(getContext(), c, symbol, r.centerX(), r.centerY(), 42 * k,
                     focused ? STUDIO_ACCENT : 0xFFFFFCF4);
+            String[] moodNames = {"Família", "Visitas", "Viagens", "Art"};
+            lCardMeta.setTextAlign(Paint.Align.CENTER);
+            lCardMeta.setTextSize(16 * k);
+            lCardMeta.setColor(focused ? STUDIO_ACCENT : 0xD9FFFCF4);
+            c.drawText(moodNames[i], r.centerX(), r.bottom + 23 * k, lCardMeta);
+            lCardMeta.setTextAlign(Paint.Align.LEFT);
         }
+
+        lCardMeta.setTextSize(28 * k);
 
         // Family dashboard: a single agenda panel and the four compact ambience controls.
         RectF agenda = new RectF(980 * k, 178 * k, (CONTENT_R - 70) * k, 690 * k);
@@ -3441,7 +3464,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         c.drawText("Agenda compartilhada", agenda.left + 26 * k, agenda.top + 46 * k, cardTitle);
         List<String> events = agendaLines;
         if (events.isEmpty()) {
-            c.drawText("Agenda indisponível", agenda.left + 26 * k, agenda.top + 102 * k, agendaTextPaint);
+            c.drawText(agendaEmptyTitle(), agenda.left + 26 * k, agenda.top + 102 * k, agendaTextPaint);
         } else {
             for (int i = 0; i < events.size() && i < 4; i++) {
                 String line = TextUtils.ellipsize(events.get(i), agendaTextPaint, agenda.width() - 50 * k,
@@ -3461,8 +3484,30 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         lCardMeta.setColor(tone(L_DIM, 0xFF98989D));
     }
 
+    private static String ratingMeta(Recs.Pick p) {
+        StringBuilder b = new StringBuilder(p.meta == null ? "" : p.meta);
+        if (p.imdbRating != null && !p.imdbRating.isEmpty()) {
+            if (b.length() > 0) b.append("  ·  ");
+            b.append("IMDb ").append(p.imdbRating);
+        }
+        if (p.rottenTomatoes != null && !p.rottenTomatoes.isEmpty()) {
+            if (b.length() > 0) b.append("  ·  ");
+            b.append("RT ").append(p.rottenTomatoes);
+        }
+        return b.toString();
+    }
+
     private boolean picksOn() {
         return Recs.hasKey(getContext());
+    }
+
+    /** Empty agenda: say whether the feed was never configured or the request failed, so the fix is obvious. */
+    private String agendaEmptyTitle() {
+        return Prefs.calendarFeedUrl().isEmpty() ? "Agenda não configurada" : "Agenda indisponível";
+    }
+
+    private String agendaEmptyHint() {
+        return Prefs.calendarFeedUrl().isEmpty() ? "Ajustes > Agenda: URL do feed" : "Verifique a conexão";
     }
 
     /** Loads the public, title-and-time-only family calendar feed at most every two minutes. */
@@ -3471,7 +3516,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         if (!force && now - agendaRequestedAt < 2 * 60_000L) return;
         agendaRequestedAt = now;
         LOADER.execute(() -> {
-            CalendarAgenda.Result result = CalendarAgenda.fetch();
+            CalendarAgenda.Result result = CalendarAgenda.fetch(Prefs.calendarFeedUrl());
             handler.post(() -> {
                 // Retain last good data only on request/parse failure; a valid empty feed is allowed to clear old events.
                 if (!result.success) return;
@@ -3576,11 +3621,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         if (p == null || base.left < 0 || base.left > (CONTENT_R - 100) * k) return;
         fitPaint.set(lCardTitle);
         c.drawText(TextUtils.ellipsize(p.title, fitPaint, bw, TextUtils.TruncateAt.END).toString(), base.left, base.bottom + 46 * k, lCardTitle);
-        if (open > 0.02f && p.meta != null && !p.meta.isEmpty()) {
+        String details = ratingMeta(p);
+        if (open > 0.02f && !details.isEmpty()) {
             fitPaint.set(lCardMeta);
             int a = lCardMeta.getAlpha();
             lCardMeta.setAlpha(Math.round(a * open));
-            c.drawText(TextUtils.ellipsize(p.meta, fitPaint, bw, TextUtils.TruncateAt.END).toString(), base.left, base.bottom + 80 * k, lCardMeta);
+            c.drawText(TextUtils.ellipsize(details, fitPaint, bw, TextUtils.TruncateAt.END).toString(), base.left, base.bottom + 80 * k, lCardMeta);
             lCardMeta.setAlpha(a);
         }
     }
@@ -3626,7 +3672,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     private boolean moveLight(int dx, int dy) {
         // Up from entertainment returns to the photo ambience without waiting for content or network.
-        if (!photoSectionVisible && zone == Z_TOP && dy < 0) {
+        if (zone == Z_TOP && dy < 0 && topIndex < 3) {
             photoSectionVisible = true;
             zone = Z_PHOTOS;
             heroDirty = true;
@@ -3673,6 +3719,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             }
             if (dx != 0) {
                 photoMoodIndex = Math.max(0, Math.min(3, photoMoodIndex + dx));
+                Prefs.setPhotoMood(photoMoodIndex);
+                updateCards();
                 heroDirty = true;
                 click.move();
                 return true;

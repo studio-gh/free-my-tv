@@ -222,6 +222,14 @@ final class Prefs {
     static boolean photos() { return sp().getBoolean("photos", true); }
     static void setPhotos(boolean on) { put("photos", on); }
 
+    /** Selected home mood: family, visits, travel, art. */
+    static int photoMood() { return Math.max(0, Math.min(3, sp().getInt("photoMood", 0))); }
+    static void setPhotoMood(int mood) { put("photoMood", Math.max(0, Math.min(3, mood))); }
+
+    /** Screensaver source: photos by default, or entertainment recommendations. */
+    static boolean saverPhotos() { return sp().getBoolean("saverPhotos", true); }
+    static void setSaverPhotos(boolean photos) { put("saverPhotos", photos); }
+
     static boolean coin(int i) { return sp().getBoolean("coin" + i, true); }
     static void setCoin(int i, boolean on) { put("coin" + i, on); }
 
@@ -235,6 +243,43 @@ final class Prefs {
 
     static void setTmdbKey(String key) {   // committed: ScreensaverAlone reads it from the main process
         sp().edit().putString("tmdbKey", key).commit();
+        version++;
+    }
+
+    // MARK: - OMDb key (IMDb and Rotten Tomatoes ratings)
+    static String omdbKey() { return app == null ? "" : sp().getString("omdbKey", "").trim(); }
+
+    static void setOmdbKey(String key) {
+        sp().edit().putString("omdbKey", key == null ? "" : key.trim()).commit();
+        version++;
+    }
+
+    // MARK: - Agenda feed
+
+    /**
+     * The household agenda feed URL: the one given on the TV (Home Settings > Agenda feed URL) wins over
+     * config.properties' calendar_feed_url, so a private endpoint never has to be baked into a public APK.
+     * Never logged, never shown back on screen.
+     */
+    static String calendarFeedUrl() {
+        String given = app == null ? "" : sp().getString("calendarFeedUrl", "").trim();
+        return given.isEmpty() ? Config.CALENDAR_FEED_URL : given;
+    }
+
+    static void setCalendarFeedUrl(String url) {
+        sp().edit().putString("calendarFeedUrl", url == null ? "" : url.trim()).commit();
+        version++;
+    }
+
+    // MARK: - Photo feed
+
+    /** Photo manifest feed URL given on the TV. Private endpoint: never logged, never shown back. */
+    static String photoFeedUrl() {
+        return app == null ? "" : sp().getString("photoFeedUrl", "").trim();
+    }
+
+    static void setPhotoFeedUrl(String url) {
+        sp().edit().putString("photoFeedUrl", url == null ? "" : url.trim()).commit();
         version++;
     }
 
